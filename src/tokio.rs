@@ -46,6 +46,20 @@ use tokio::io::Interest;
 use tokio::io::unix::AsyncFd;
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 
+/// Registers `sock` with the tokio reactor.
+///
+/// Replaces the deprecated `AsyncFd::new`, which tokio marked unsound
+/// because nothing guaranteed that the descriptor stays the same.
+fn register<T: AsRawFd>(sock: T) -> IoResult<AsyncFd<T>> {
+    // SAFETY: `register` requires that `sock.as_raw_fd()` is open and returns
+    // the same descriptor until the `AsyncFd` is dropped or `into_inner` is
+    // called. The socket types here own their descriptor (an `OwnedFd` or a
+    // `socket2::Socket`) and `as_raw_fd` returns it unchanged. The wrappers
+    // never hand out `&mut T`; internally it is only used to read and write,
+    // so the socket cannot be replaced while registered.
+    unsafe { AsyncFd::register(sock) }.map_err(Into::into)
+}
+
 /// An asynchronous I/O wrapped CanSocket
 #[derive(Debug)]
 pub struct AsyncCanSocket<T: Socket>(AsyncFd<T>);
@@ -55,21 +69,21 @@ impl<T: Socket + From<OwnedFd>> AsyncCanSocket<T> {
     pub fn open(ifname: &str) -> IoResult<Self> {
         let sock = T::open(ifname)?;
         sock.set_nonblocking(true)?;
-        Ok(Self(AsyncFd::new(sock)?))
+        Ok(Self(register(sock)?))
     }
 
     /// Open CAN device by kernel interface number
     pub fn open_if(ifindex: u32) -> IoResult<Self> {
         let sock = T::open_iface(ifindex)?;
         sock.set_nonblocking(true)?;
-        Ok(Self(AsyncFd::new(sock)?))
+        Ok(Self(register(sock)?))
     }
 
     /// Open a CAN socket by address
     pub fn open_addr(addr: &CanAddr) -> IoResult<Self> {
         let sock = T::open_addr(addr)?;
         sock.set_nonblocking(true)?;
-        Ok(Self(AsyncFd::new(sock)?))
+        Ok(Self(register(sock)?))
     }
 }
 
