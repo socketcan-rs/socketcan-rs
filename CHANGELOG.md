@@ -2,6 +2,10 @@
 
 The change log for the Rust [socketcan](https://crates.io/crates/socketcan) library.
 
+## [Unreleased]
+
+- The tokio wrappers use `AsyncFd::register` instead of `AsyncFd::new`, which tokio 1.53.3 deprecated as unsound. The `tokio` feature now requires tokio 1.53.3.
+
 ## [Version 4.0.0](https://github.com/socketcan-rs/socketcan-rs/compare/v3.6.2..v4.0.0)  (2026-09-05)
 
 - Bumped MSRV to v1.89.0
